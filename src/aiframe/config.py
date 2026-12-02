@@ -41,6 +41,8 @@ class ImageGenConfig:
     model: str = "gpt-image-1"
     size: str = "1536x1024"
     quality: str = "low"
+    timeout_s: float = 120.0  # 이미지 1장 생성 대기 한도(초)
+    max_retries: int = 2      # 네트워크 오류·서버 오류 시 재시도 횟수
     api_key: str = ""
 
 
@@ -68,14 +70,26 @@ class DisplayConfig:
 
 
 @dataclass
+class ScheduleConfig:
+    interval_minutes: int = 60       # 갱신 주기. 시계 정각 기준으로 맞춰 실행
+    retry_minutes: int = 10          # 실패 시 다음 시도까지 대기
+    quiet_hours: list[int] | None = None  # [시작시, 끝시) 예: [1, 6] -> 01:00~05:59 갱신 안 함
+    history_limit: int = 500         # history.jsonl / history/*.png 보관 개수
+
+
+@dataclass
 class Config:
     location: LocationConfig = field(default_factory=LocationConfig)
     weather: WeatherConfig = field(default_factory=WeatherConfig)
     image_gen: ImageGenConfig = field(default_factory=ImageGenConfig)
     imaging: ImagingConfig = field(default_factory=ImagingConfig)
     display: DisplayConfig = field(default_factory=DisplayConfig)
-    interval_minutes: int = 60
+    schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
     output_dir: str = "output"
+
+    @property
+    def interval_minutes(self) -> int:  # 이전 코드 호환용
+        return self.schedule.interval_minutes
 
 
 def _merge(dc, values: dict | None):
@@ -99,7 +113,9 @@ def load_config(path: str | Path | None = None) -> Config:
     _merge(cfg.image_gen, raw.get("image_gen"))
     _merge(cfg.imaging, raw.get("imaging"))
     _merge(cfg.display, raw.get("display"))
-    cfg.interval_minutes = raw.get("interval_minutes", cfg.interval_minutes)
+    _merge(cfg.schedule, raw.get("schedule"))
+    if "interval_minutes" in raw:  # 예전 형식(최상위 interval_minutes)도 지원
+        cfg.schedule.interval_minutes = raw["interval_minutes"]
     cfg.output_dir = raw.get("output_dir", cfg.output_dir)
 
     # API 키는 YAML이 아니라 .env에서만 읽는다 (깃에 올라가지 않도록)

@@ -5,8 +5,8 @@
 location:
   city: Suwon        # 표시용 지역 정보 (기상청 조회는 관측소 번호 사용)
   country: KR
-  lat: null          # 좌표를 쓰려면 lat/lon을 채우세요 (도시 이름보다 우선)
-  lon: null
+  lat: 37.2723       # 일출·일몰 계산용 좌표 (비우면 수원 관측소 좌표 사용)
+  lon: 126.9853
   label: 수원         # 액자 하단에 표시할 이름
 
 weather:
@@ -19,6 +19,8 @@ image_gen:
   model: gpt-image-1
   size: 1536x1024            # 가로형. 400x300으로 중앙 크롭됨
   quality: low               # low | medium | high (비용 차이 큼)
+  timeout_s: 120             # 이미지 1장 생성 대기 한도(초)
+  max_retries: 2             # 네트워크·서버 오류 시 재시도 횟수
 
 imaging:
   dither: floyd-steinberg    # floyd-steinberg | atkinson | threshold
@@ -39,5 +41,10 @@ display:
   pin_dc: 25
   pin_busy: 24
 
-interval_minutes: 60
+schedule:
+  interval_minutes: 60       # 30이면 :00, :30에 실행 (시계 정각 기준)
+  retry_minutes: 10          # 실패하면 이 시간 뒤 다시 시도
+  quiet_hours: [1, 6]        # 01:00~05:59에는 갱신하지 않음 (API 비용 절약). 끄려면 null
+  history_limit: 500         # output/history 에 남길 실행 기록 수
+
 output_dir: output
