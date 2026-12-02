@@ -51,7 +51,7 @@ class ImagingConfig:
     dither: str = "floyd-steinberg"  # floyd-steinberg | atkinson | threshold
     contrast: float = 1.3
     overlay: bool = True
-    font_path: str = "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf"
+    font_path: str = ""  # 비워 두면 내장 Pretendard 사용
 
 
 @dataclass
