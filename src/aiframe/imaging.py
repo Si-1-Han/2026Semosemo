@@ -4,7 +4,7 @@ AI가 만든 컬러 이미지를 400x300 1비트 흑백 이미지로 바꾼다.
   1) 4:3 비율로 중앙 크롭 후 리사이즈
   2) 그레이스케일 + 대비 보정
   3) 디더링 (Floyd–Steinberg / Atkinson / 단순 임계값)
-  4) 날짜·지역·기온 문구 오버레이
+  4) 날짜·지역·기온 오버레이
 
 담당: 채성우
 """
@@ -105,28 +105,56 @@ def dither(gray: np.ndarray, method: str = "floyd-steinberg") -> Image.Image:
 # 문구 오버레이
 # ---------------------------------------------------------------------------
 
-def _load_font(path: str, size: int) -> ImageFont.ImageFont:
-    if path and Path(path).exists():
+PRETENDARD = Path(__file__).with_name("fonts") / "PretendardVariable.ttf"
+
+
+def _load_font(path: str, size: int, weight: int = 500) -> ImageFont.FreeTypeFont:
+    if path and Path(path).is_file():
         return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+    font = ImageFont.truetype(str(PRETENDARD), size)
+    font.set_variation_by_axes([weight])
+    return font
 
 
 def draw_overlay(img: Image.Image, weather: WeatherInfo, font_path: str,
                  now: dt.datetime | None = None) -> Image.Image:
-    """하단에 흰 띠를 깔고 날짜·지역·기온을 검은 글씨로 쓴다."""
+    """그림 위에 날짜·시간과 날씨를 표시한다."""
     now = now or dt.datetime.now()
     img = img.copy()
     draw = ImageDraw.Draw(img)
-    w, h = img.size
-    bar_h = 26
-    draw.rectangle([0, h - bar_h, w, h], fill=255)
-    draw.line([(0, h - bar_h), (w, h - bar_h)], fill=0)
-    font = _load_font(font_path, 16)
-    left = now.strftime("%m/%d %H:%M")
-    right = f"{weather.location_label} {weather.description} {weather.temp_c:.0f}°C"
-    draw.text((6, h - bar_h + 4), left, fill=0, font=font)
-    rw = draw.textlength(right, font=font)
-    draw.text((w - rw - 6, h - bar_h + 4), right, fill=0, font=font)
+    width, height = img.size
+    scale = min(width / 400, height / 300)
+    margin = round(15 * scale)
+    gap = round(10 * scale)
+    temperature = f"{weather.temp_c:.0f}°"
+    temp_font = _load_font(font_path, max(1, round(55 * scale)), weight=600)
+    temp_left, temp_top, temp_right, temp_bottom = temp_font.getbbox(temperature)
+    temp_mask = Image.new("1", (temp_right - temp_left, temp_bottom - temp_top))
+    ImageDraw.Draw(temp_mask).text((-temp_left, -temp_top), temperature, font=temp_font, fill=1)
+    temp_mask = temp_mask.crop(temp_mask.getbbox())
+    temp_cell_width = max(round(88 * scale), temp_mask.width)
+    temp_cell_left = width - round(scale) - temp_cell_width
+    temp_x = temp_cell_left + (temp_cell_width - temp_mask.width) // 2
+    detail_right = temp_x - round(4 * scale)
+    time = now.strftime("%H:%M")
+    date = f"{now.month}월 {now.day}일"
+
+    detail_font = _load_font(font_path, max(1, round(15 * scale)))
+    location_font = _load_font(font_path, max(1, round(17 * scale)))
+    time_font = _load_font(font_path, max(1, round(24 * scale)))
+    detail_width = detail_right - margin - draw.textlength(time, font=time_font) - gap
+    location = weather.location_label
+    while location and draw.textlength(location, font=location_font) > detail_width:
+        location = location[:-1]
+
+    draw.text((margin, round(12 * scale)), time, font=time_font, fill=0, anchor="lt")
+    draw.text((margin, round(41 * scale)), date, font=detail_font, fill=0, anchor="lt")
+    draw.text((detail_right, round(19 * scale)), location,
+              font=location_font, fill=0, anchor="rt")
+    draw.text((detail_right, round(40 * scale)), weather.description,
+              font=detail_font, fill=0, anchor="rt")
+    temp_y = (round(62 * scale) - temp_mask.height) // 2 + round(4 * scale)
+    img.paste(0, (temp_x, temp_y), temp_mask)
     return img
 
 
@@ -137,5 +165,5 @@ def process(img: Image.Image, weather: WeatherInfo, cfg: ImagingConfig,
     gray = to_gray(fitted, cfg.contrast)
     bw = dither(gray, cfg.dither)
     if cfg.overlay:
-        bw = draw_overlay(bw, weather, cfg.font_path)
+        return draw_overlay(bw, weather, cfg.font_path)
     return bw
