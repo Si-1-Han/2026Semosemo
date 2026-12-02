@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import requests
 
 from .config import LocationConfig, WeatherConfig
+from .sun import KST, sun_times
 
 KMA_URL = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm2.php"
 KMA_FIELDS = (
@@ -59,6 +60,8 @@ def time_of_day(now: dt.datetime, sunrise: dt.datetime | None = None,
                 sunset: dt.datetime | None = None) -> str:
     """현재 시각을 일출/일몰 기준으로 시간대로 나눈다."""
     if sunrise and sunset:
+        if now.tzinfo is None:  # naive 시각은 일출/일몰과 같은 시간대로 간주
+            now = now.replace(tzinfo=sunrise.tzinfo)
         if now < sunrise - dt.timedelta(minutes=30) or now > sunset + dt.timedelta(minutes=60):
             return "night"
         if now < sunrise + dt.timedelta(hours=1):
@@ -84,7 +87,7 @@ def fetch_weather(loc: LocationConfig, cfg: WeatherConfig, timeout: float = 10.0
         raise ValueError(f"지원하지 않는 weather.provider: {cfg.provider}")
 
     # ASOS 자료는 KST 정시 단위이므로 직전 완성된 관측 시각을 요청한다.
-    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+    now = dt.datetime.now(KST)
     observed_at = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=1)
     params = {
         "tm": observed_at.strftime("%Y%m%d%H%M"),
@@ -121,9 +124,18 @@ def fetch_weather(loc: LocationConfig, cfg: WeatherConfig, timeout: float = 10.0
         description=description,
         temp_c=temperature,
         humidity=int(humidity) if humidity is not None else 0,
-        time_of_day=time_of_day(now),
+        time_of_day=local_time_of_day(loc, now),
         location_label=loc.label,
     )
+
+
+def local_time_of_day(loc: LocationConfig, now: dt.datetime | None = None) -> str:
+    """설정 좌표의 일출·일몰을 계산해 시간대를 정한다."""
+    now = now or dt.datetime.now(KST)
+    times = sun_times(now.date(), loc.lat, loc.lon)
+    if times is None:
+        return time_of_day(now)
+    return time_of_day(now, *times)
 
 
 def _find_station_row(text: str, station_id: int) -> dict[str, str]:
@@ -148,6 +160,6 @@ def mock_weather(loc: LocationConfig) -> WeatherInfo:
         description="맑음 (mock)",
         temp_c=12.0,
         humidity=45,
-        time_of_day=time_of_day(dt.datetime.now()),
+        time_of_day=local_time_of_day(loc),
         location_label=loc.label,
     )

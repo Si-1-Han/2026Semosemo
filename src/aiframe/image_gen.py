@@ -26,7 +26,8 @@ def generate_image(prompt: str, cfg: ImageGenConfig) -> Image.Image:
 def _generate_openai(prompt: str, cfg: ImageGenConfig) -> Image.Image:
     from openai import OpenAI  # 필요할 때만 import
 
-    client = OpenAI(api_key=cfg.api_key)
+    # SDK 자체 재시도(지수 백오프)를 사용: 연결 오류, 429, 5xx에서 자동 재시도
+    client = OpenAI(api_key=cfg.api_key, timeout=cfg.timeout_s, max_retries=cfg.max_retries)
     result = client.images.generate(
         model=cfg.model,
         prompt=prompt,

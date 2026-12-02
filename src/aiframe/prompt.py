@@ -1,6 +1,6 @@
 """프롬프트 생성 모듈.
 
-날씨 + 시간대 + 무작위 풍경을 조합해 '흑백 펜화' 스타일 프롬프트를 만든다.
+날씨 + 시간대 + 계절 + 무작위 풍경을 조합해 '흑백 펜화' 스타일 프롬프트를 만든다.
 E-Paper는 흑백 1비트라서, 처음부터 펜화/판화 스타일로 생성해야
 디더링 후에도 형태가 잘 살아난다.
 
@@ -8,7 +8,9 @@ E-Paper는 흑백 1비트라서, 처음부터 펜화/판화 스타일로 생성�
 """
 from __future__ import annotations
 
+import datetime as dt
 import random
+from collections.abc import Iterable
 
 from .weather import WeatherInfo
 
@@ -35,12 +37,31 @@ WEATHER_PHRASES = {
     "fog": "wrapped in thick fog that fades distant shapes",
 }
 
+# 밤 장면은 펜화로 그리면 화면 대부분이 검게 칠해져 디더링 후 형태가 사라진다.
+# 그래서 '흰 종이 위 선화'로 밤을 표현하도록 유도한다.
 TIME_PHRASES = {
     "dawn": "at dawn, the sun just rising on the horizon",
     "morning": "in the bright morning",
     "afternoon": "in the afternoon",
     "evening": "at sunset with long shadows",
-    "night": "at night with a moon and stars",
+    "night": ("at night with a crescent moon and a few stars, "
+              "drawn as line art on white paper without large solid black areas"),
+}
+
+# 북반구(한국) 기준 월 -> 계절
+SEASON_BY_MONTH = {
+    12: "winter", 1: "winter", 2: "winter",
+    3: "spring", 4: "spring", 5: "spring",
+    6: "summer", 7: "summer", 8: "summer",
+    9: "autumn", 10: "autumn", 11: "autumn",
+}
+
+SEASON_PHRASES = {
+    # 어떤 풍경(바다, 도시 등)과도 어울리도록 '나무가 있다면' 식으로 표현
+    "winter": "in winter, cold and still, any trees leafless",
+    "spring": "in spring, any trees in blossom",
+    "summer": "in summer, any plants lush and dense",
+    "autumn": "in autumn, with a few fallen leaves drifting",
 }
 
 STYLE = (
@@ -50,11 +71,49 @@ STYLE = (
 )
 
 
-def build_prompt(weather: WeatherInfo, rng: random.Random | None = None) -> tuple[str, str]:
-    """(프롬프트, 선택된 풍경)을 반환한다."""
+def season_of(date: dt.date) -> str:
+    return SEASON_BY_MONTH[date.month]
+
+
+def temperature_phrase(temp_c: float) -> str:
+    """기온이 극단적일 때만 분위기 문구를 덧붙인다."""
+    if temp_c <= -5:
+        return "frost on every surface, breath-visible freezing cold"
+    if temp_c >= 30:
+        return "shimmering summer heat haze"
+    return ""
+
+
+def pick_scene(rng: random.Random, recent: Iterable[str] = ()) -> str:
+    """최근에 그린 풍경은 피해서 고른다 (모두 최근이면 전체에서 고름)."""
+    recent_set = set(recent)
+    candidates = [s for s in LANDSCAPES if s not in recent_set] or LANDSCAPES
+    return rng.choice(candidates)
+
+
+def build_prompt(weather: WeatherInfo, rng: random.Random | None = None,
+                 now: dt.datetime | None = None,
+                 recent_scenes: Iterable[str] = ()) -> tuple[str, str]:
+    """(프롬프트, 선택된 풍경)을 반환한다.
+
+    recent_scenes: 직전 실행들에서 쓴 풍경 — 같은 그림이 연달아 나오지 않게 제외한다.
+    """
     rng = rng or random.Random()
-    scene = rng.choice(LANDSCAPES)
-    weather_phrase = WEATHER_PHRASES.get(weather.condition, WEATHER_PHRASES["clouds"])
+    now = now or dt.datetime.now()
+    scene = pick_scene(rng, recent_scenes)
+
+    season = season_of(now.date())
+    parts = [scene]
+    # 눈 오는 날은 날씨 문구가 이미 겨울 풍경을 만들므로 계절 문구를 생략한다.
+    if weather.condition != "snow":
+        parts.append(SEASON_PHRASES[season])
+    parts.append(WEATHER_PHRASES.get(weather.condition, WEATHER_PHRASES["clouds"]))
     time_phrase = TIME_PHRASES.get(weather.time_of_day, "")
-    prompt = f"{scene}, {weather_phrase}, {time_phrase}. Style: {STYLE}."
+    if time_phrase:
+        parts.append(time_phrase)
+    temp_phrase = temperature_phrase(weather.temp_c)
+    if temp_phrase:
+        parts.append(temp_phrase)
+
+    prompt = f"{', '.join(parts)}. Style: {STYLE}."
     return prompt, scene
