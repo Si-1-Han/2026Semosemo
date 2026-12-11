@@ -38,8 +38,8 @@ class WeatherConfig:
 @dataclass
 class ImageGenConfig:
     provider: str = "openai"  # openai | mock
-    model: str = "gpt-image-1"
-    size: str = "1536x1024"
+    model: str = "gpt-image-2.5-flare"
+    size: str = "1024x768"  # 4:3 = 디스플레이(400x300)와 같은 비율
     quality: str = "low"
     timeout_s: float = 120.0  # 이미지 1장 생성 대기 한도(초)
     max_retries: int = 2      # 네트워크 오류·서버 오류 시 재시도 횟수

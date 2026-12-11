@@ -41,3 +41,20 @@ def test_kma_snow_showers_and_missing_code_with_rain():
     assert condition_from_kma_code(-9, cloud_amount=10, rain_mm=1.5, temp_c=8) == "rain"
     assert condition_from_kma_code(-9, cloud_amount=10, rain_mm=0.5, temp_c=-2) == "snow"
     assert condition_from_kma_code(-9, cloud_amount=10, rain_mm=0.0, temp_c=8) == "clouds"
+
+
+def _winter_weather(cond="clouds", snow_depth=None):
+    return WeatherInfo(cond, "흐림", 2.0, 60, "afternoon", "수원", snow_depth_cm=snow_depth)
+
+
+def test_prompt_ground_snow_follows_snow_depth():
+    import datetime as dt
+    winter = dt.datetime(2026, 12, 11, 15)
+    no_depth, _ = build_prompt(_winter_weather(), random.Random(0), now=winter)
+    assert "no snow" in no_depth
+    with_depth, _ = build_prompt(_winter_weather(snow_depth=4.0), random.Random(0), now=winter)
+    assert "old snow" in with_depth and "no snow" not in with_depth
+    snowing, _ = build_prompt(_winter_weather("snow"), random.Random(0), now=winter)
+    assert "no snow" not in snowing
+    summer, _ = build_prompt(_winter_weather(), random.Random(0), now=dt.datetime(2026, 7, 1, 15))
+    assert "snow" not in summer

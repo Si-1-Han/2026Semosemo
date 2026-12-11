@@ -16,9 +16,9 @@ weather:
 
 image_gen:
   provider: mock             # mock | openai
-  model: gpt-image-1
-  size: 1536x1024            # 가로형. 400x300으로 중앙 크롭됨
-  quality: low               # low | medium | high (비용 차이 큼)
+  model: gpt-image-2.5-flare # gpt-image-1은 2026-10-23 종료됨. 정밀도가 더 필요하면 gpt-image-2.5-sunburst(느림)
+  size: 1024x768             # 4:3이라 400x300으로 줄일 때 잘리는 부분이 없음 (16의 배수, 655,360픽셀 이상)
+  quality: low               # low | medium | high | xhigh | max | auto (비용 차이 큼, 1비트 화면엔 low로 충분)
   timeout_s: 120             # 이미지 1장 생성 대기 한도(초)
   max_retries: 2             # 네트워크·서버 오류 시 재시도 횟수
 
