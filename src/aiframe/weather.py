@@ -33,8 +33,20 @@ class WeatherInfo:
     location_label: str
 
 
-def condition_from_kma_code(code: str | int, cloud_amount: float | None = None) -> str:
-    """GTS 현재일기 코드(WMO 4677)를 프롬프트용 분류로 바꾼다."""
+# 강수량만 있고 현재일기 코드가 없을 때 눈/비를 가르는 대략적인 기온 기준(°C)
+SNOW_TEMP_C = 1.0
+
+
+def condition_from_kma_code(code: str | int, cloud_amount: float | None = None,
+                            rain_mm: float | None = None,
+                            temp_c: float | None = None) -> str:
+    """GTS 현재일기 코드(WMO 4677)를 프롬프트용 분류로 바꾼다.
+
+    - 00~03은 '구름이 생기는지/흩어지는지'를 나타내는 코드라 맑음을 뜻하지 않는다.
+      그래서 운량(CA_TOT, 0~10)으로 맑음/흐림을 정한다.
+    - 85~86은 눈 소나기이므로 snow.
+    - 무인 관측소처럼 코드가 결측(-9)이면 1시간 강수량(RN)과 기온으로 비/눈을 추정한다.
+    """
     try:
         value = int(code)
     except (TypeError, ValueError):
@@ -48,12 +60,16 @@ def condition_from_kma_code(code: str | int, cloud_amount: float | None = None) 
     if 70 <= value <= 79:
         return "snow"
     if 80 <= value <= 99:
-        return "thunderstorm" if value >= 90 else "rain"
-    if value >= 0:
-        return "clear" if value <= 3 else "clouds"
+        if value >= 90:
+            return "thunderstorm"
+        return "snow" if 85 <= value <= 86 else "rain"
+    if 4 <= value <= 39:
+        return "clouds"
+    if value < 0 and rain_mm is not None and rain_mm > 0:
+        return "snow" if temp_c is not None and temp_c <= SNOW_TEMP_C else "rain"
     if cloud_amount is not None:
         return "clear" if cloud_amount <= 2 else "clouds"
-    return "clouds"
+    return "clear" if 0 <= value <= 3 else "clouds"
 
 
 def time_of_day(now: dt.datetime, sunrise: dt.datetime | None = None,
@@ -113,7 +129,8 @@ def fetch_weather(loc: LocationConfig, cfg: WeatherConfig, timeout: float = 10.0
         raise ValueError(f"기상청 응답에 유효한 기온(TA)이 없습니다: {row['TM']}")
     humidity = number("HM")
     cloud_amount = number("CA_TOT")
-    condition = condition_from_kma_code(row["WC"], cloud_amount)
+    rain_mm = number("RN")
+    condition = condition_from_kma_code(row["WC"], cloud_amount, rain_mm, temperature)
     description = {
         "clear": "맑음", "clouds": "흐림", "rain": "비", "drizzle": "이슬비",
         "thunderstorm": "뇌우", "snow": "눈", "fog": "안개",

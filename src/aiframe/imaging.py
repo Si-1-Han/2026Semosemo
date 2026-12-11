@@ -11,10 +11,11 @@ AI가 만든 컬러 이미지를 400x300 1비트 흑백 이미지로 바꾼다.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 from .config import ImagingConfig
 from .weather import WeatherInfo
@@ -116,9 +117,32 @@ def _load_font(path: str, size: int, weight: int = 500) -> ImageFont.FreeTypeFon
     return font
 
 
+def format_temperature(temp_c: float) -> str:
+    """기온을 정수 °로 표시한다.
+
+    f"{t:.0f}"는 -0.4를 "-0"으로, 2.5를 "2"로(짝수 쪽 반올림) 만들기 때문에
+    사사오입(0.5는 올림)으로 직접 반올림하고 -0은 0으로 바꾼다.
+    """
+    value = math.floor(temp_c + 0.5)
+    return f"{0 if value == 0 else value}°"
+
+
+def _outlined_mask(mask: Image.Image, stroke: int) -> tuple[Image.Image, Image.Image]:
+    """글자 마스크와, 그 주변 stroke 픽셀까지 넓힌 흰 테두리용 마스크를 같은 크기로 만든다."""
+    size = (mask.width + 2 * stroke, mask.height + 2 * stroke)
+    glyph = Image.new("L", size, 0)
+    glyph.paste(mask.convert("L"), (stroke, stroke))
+    outline = glyph.filter(ImageFilter.MaxFilter(2 * stroke + 1))
+    return glyph.point(lambda v: 255 if v else 0, "1"), outline.point(lambda v: 255 if v else 0, "1")
+
+
 def draw_overlay(img: Image.Image, weather: WeatherInfo, font_path: str,
                  now: dt.datetime | None = None) -> Image.Image:
-    """그림 위에 날짜·시간과 날씨를 표시한다."""
+    """그림 위에 날짜·시간과 날씨를 표시한다.
+
+    디더링된 그림 위에 바로 쓰면 어두운 영역에서 글자가 묻히므로
+    모든 글자에 흰 테두리를 둘러 배경과 상관없이 읽히게 한다.
+    """
     now = now or dt.datetime.now()
     img = img.copy()
     draw = ImageDraw.Draw(img)
@@ -126,7 +150,9 @@ def draw_overlay(img: Image.Image, weather: WeatherInfo, font_path: str,
     scale = min(width / 400, height / 300)
     margin = round(15 * scale)
     gap = round(10 * scale)
-    temperature = f"{weather.temp_c:.0f}°"
+    stroke = max(1, round(2 * scale))
+    text_style = {"fill": 0, "stroke_width": stroke, "stroke_fill": 255}
+    temperature = format_temperature(weather.temp_c)
     temp_font = _load_font(font_path, max(1, round(55 * scale)), weight=600)
     temp_left, temp_top, temp_right, temp_bottom = temp_font.getbbox(temperature)
     temp_mask = Image.new("1", (temp_right - temp_left, temp_bottom - temp_top))
@@ -147,14 +173,17 @@ def draw_overlay(img: Image.Image, weather: WeatherInfo, font_path: str,
     while location and draw.textlength(location, font=location_font) > detail_width:
         location = location[:-1]
 
-    draw.text((margin, round(12 * scale)), time, font=time_font, fill=0, anchor="lt")
-    draw.text((margin, round(41 * scale)), date, font=detail_font, fill=0, anchor="lt")
+    draw.text((margin, round(12 * scale)), time, font=time_font, anchor="lt", **text_style)
+    draw.text((margin, round(41 * scale)), date, font=detail_font, anchor="lt", **text_style)
     draw.text((detail_right, round(19 * scale)), location,
-              font=location_font, fill=0, anchor="rt")
+              font=location_font, anchor="rt", **text_style)
     draw.text((detail_right, round(40 * scale)), weather.description,
-              font=detail_font, fill=0, anchor="rt")
+              font=detail_font, anchor="rt", **text_style)
     temp_y = (round(62 * scale) - temp_mask.height) // 2 + round(4 * scale)
-    img.paste(0, (temp_x, temp_y), temp_mask)
+    glyph, outline = _outlined_mask(temp_mask, stroke)
+    pos = (temp_x - stroke, temp_y - stroke)
+    img.paste(1, pos, outline)  # 흰 테두리 먼저
+    img.paste(0, pos, glyph)    # 그 위에 검은 글자
     return img
 
 

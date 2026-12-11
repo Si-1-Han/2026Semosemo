@@ -162,9 +162,15 @@ class EPD42(Display):
 
 
 def image_to_buffer(image: Image.Image, width: int, height: int, rotate: int = 0) -> bytes:
-    """하드웨어 없이도 테스트할 수 있도록 분리한 프레임버퍼 변환 함수."""
-    if rotate:
-        image = image.rotate(rotate, expand=True)
+    """하드웨어 없이도 테스트할 수 있도록 분리한 프레임버퍼 변환 함수.
+
+    rotate(0/90/180/270, 반시계 방향)만큼 돌린 결과가 패널 크기(width x height)와
+    같아야 한다. 90/270이면 DisplayConfig.canvas_size(세로형)로 그린 그림을 넘긴다.
+    """
+    if rotate % 90:
+        raise ValueError(f"rotate는 0/90/180/270만 지원합니다: {rotate}")
+    if rotate % 360:
+        image = image.rotate(rotate % 360, expand=True)
     if image.size != (width, height):
         raise ValueError(f"이미지 크기 {image.size} != 디스플레이 {(width, height)}")
     buf = image.convert("1").tobytes()  # PIL '1' 모드: 1=흰색, MSB first
