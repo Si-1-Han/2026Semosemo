@@ -68,6 +68,13 @@ class DisplayConfig:
     pin_dc: int = 25    # BCM 번호 (물리 22번)
     pin_busy: int = 24  # BCM 번호 (물리 18번)
 
+    @property
+    def canvas_size(self) -> tuple[int, int]:
+        """그림을 그릴 크기. 90/270도로 돌려 세로로 걸면 가로·세로가 바뀐다."""
+        if self.rotate % 180 == 90:
+            return self.height, self.width
+        return self.width, self.height
+
 
 @dataclass
 class ScheduleConfig:

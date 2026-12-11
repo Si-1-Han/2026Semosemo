@@ -32,7 +32,7 @@ display:
   driver: mock               # mock (PNG 저장) | epd42 (실제 E-Paper)
   width: 400
   height: 300
-  rotate: 0
+  rotate: 0                  # 0 | 90 | 180 | 270 (반시계). 90/270이면 세로형 300x400으로 그림
   spi_bus: 0
   spi_device: 0
   spi_speed_hz: 4000000

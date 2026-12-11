@@ -14,6 +14,7 @@ import argparse
 import datetime as dt
 import json
 import logging
+import os
 import signal
 import sys
 import time
@@ -71,7 +72,7 @@ def run_once(cfg: Config, display, history: RunHistory | None = None) -> dict:
         raw.save(out / "latest_raw.png")
 
         with timer("imaging"):
-            frame = process(raw, weather, cfg.imaging, cfg.display.width, cfg.display.height)
+            frame = process(raw, weather, cfg.imaging, *cfg.display.canvas_size)
         frame.save(out / "latest_frame.png")
         (out / "latest_meta.json").write_text(
             json.dumps({"scene": scene, "prompt": prompt, "weather": weather.__dict__},
@@ -96,6 +97,18 @@ def run_once(cfg: Config, display, history: RunHistory | None = None) -> dict:
                 log.exception("실행 기록 저장 실패")
 
 
+def _use_korea_time() -> None:
+    """화면 시각·스케줄·실행 기록을 한국 시간으로 맞춘다.
+
+    날씨 조회는 KST를 직접 쓰지만 나머지는 시스템 시간대를 따르므로,
+    라즈베리파이 시간대가 UTC 등으로 되어 있으면 9시간이 어긋난다.
+    TZ 환경 변수가 이미 있으면 그 값을 존중한다. (Windows에는 tzset이 없어 건너뜀)
+    """
+    os.environ.setdefault("TZ", "Asia/Seoul")
+    if hasattr(time, "tzset"):
+        time.tzset()
+
+
 def _install_sigterm_handler() -> None:
     """systemd stop(SIGTERM) 때도 with 블록이 정리되어 E-Paper가 deep sleep으로 들어가게 한다."""
     def handler(signum, frame):
@@ -118,6 +131,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
+    _use_korea_time()
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s [%(levelname)s] %(message)s",
