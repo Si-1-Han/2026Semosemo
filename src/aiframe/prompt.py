@@ -75,6 +75,20 @@ def season_of(date: dt.date) -> str:
     return SEASON_BY_MONTH[date.month]
 
 
+def ground_phrase(weather: WeatherInfo, season: str) -> str:
+    """눈이 오지 않는 날, 땅에 눈을 그릴지 실제 적설로 정한다.
+
+    겨울 풍경이라고만 하면 모델이 쌓인 눈을 임의로 그려 넣기 쉬우므로,
+    적설이 없으면(또는 적설 자료가 없으면) 눈 없는 땅을 명시한다.
+    """
+    depth = weather.snow_depth_cm
+    if depth is not None and depth > 0:
+        return "with some old snow left on the ground"
+    if season == "winter":
+        return "bare ground with no snow anywhere"
+    return ""
+
+
 def temperature_phrase(temp_c: float) -> str:
     """기온이 극단적일 때만 분위기 문구를 덧붙인다."""
     if temp_c <= -5:
@@ -107,6 +121,9 @@ def build_prompt(weather: WeatherInfo, rng: random.Random | None = None,
     # 눈 오는 날은 날씨 문구가 이미 겨울 풍경을 만들므로 계절 문구를 생략한다.
     if weather.condition != "snow":
         parts.append(SEASON_PHRASES[season])
+        ground = ground_phrase(weather, season)
+        if ground:
+            parts.append(ground)
     parts.append(WEATHER_PHRASES.get(weather.condition, WEATHER_PHRASES["clouds"]))
     time_phrase = TIME_PHRASES.get(weather.time_of_day, "")
     if time_phrase:

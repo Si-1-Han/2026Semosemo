@@ -7,12 +7,15 @@
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from dataclasses import dataclass
 
 import requests
 
 from .config import LocationConfig, WeatherConfig
 from .sun import KST, sun_times
+
+log = logging.getLogger("aiframe")
 
 KMA_URL = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm2.php"
 KMA_FIELDS = (
@@ -31,6 +34,7 @@ class WeatherInfo:
     humidity: int
     time_of_day: str    # dawn | morning | afternoon | evening | night
     location_label: str
+    snow_depth_cm: float | None = None  # 쌓인 눈(cm, 기상청 SD_TOT). 결측이면 None
 
 
 # 강수량만 있고 현재일기 코드가 없을 때 눈/비를 가르는 대략적인 기온 기준(°C)
@@ -102,31 +106,13 @@ def fetch_weather(loc: LocationConfig, cfg: WeatherConfig, timeout: float = 10.0
     if cfg.provider != "kma":
         raise ValueError(f"지원하지 않는 weather.provider: {cfg.provider}")
 
-    # ASOS 자료는 KST 정시 단위이므로 직전 완성된 관측 시각을 요청한다.
     now = dt.datetime.now(KST)
-    observed_at = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=1)
-    params = {
-        "tm": observed_at.strftime("%Y%m%d%H%M"),
-        "stn": cfg.station_id,
-        "help": 0,
-        "authKey": cfg.api_key,
-    }
-    resp = requests.get(KMA_URL, params=params, timeout=timeout)
-    resp.raise_for_status()
-    row = _find_station_row(resp.text, cfg.station_id)
+    row = _latest_row(cfg, now, timeout)
 
     def number(field: str) -> float | None:
-        try:
-            value = float(row[field])
-        except (TypeError, ValueError):
-            return None
-        # TA는 영하 9도도 정상값이므로 -99 계열만 결측으로 본다.
-        missing = {-99.0, -99.9} if field == "TA" else {-9.0, -99.0, -99.9}
-        return None if value in missing else value
+        return _number(row, field)
 
-    temperature = number("TA")
-    if temperature is None:
-        raise ValueError(f"기상청 응답에 유효한 기온(TA)이 없습니다: {row['TM']}")
+    temperature = number("TA")  # _latest_row가 유효한 기온이 있는 행만 돌려준다
     humidity = number("HM")
     cloud_amount = number("CA_TOT")
     rain_mm = number("RN")
@@ -143,7 +129,46 @@ def fetch_weather(loc: LocationConfig, cfg: WeatherConfig, timeout: float = 10.0
         humidity=int(humidity) if humidity is not None else 0,
         time_of_day=local_time_of_day(loc, now),
         location_label=loc.label,
+        snow_depth_cm=number("SD_TOT"),
     )
+
+
+def _number(row: dict[str, str], field: str) -> float | None:
+    """관측값을 숫자로 바꾼다. 결측(-9, -99 등)이면 None."""
+    try:
+        value = float(row[field])
+    except (KeyError, TypeError, ValueError):
+        return None
+    # TA는 영하 9도도 정상값이므로 -99 계열만 결측으로 본다.
+    missing = {-99.0, -99.9} if field == "TA" else {-9.0, -99.0, -99.9}
+    return None if value in missing else value
+
+
+def _latest_row(cfg: WeatherConfig, now: dt.datetime, timeout: float = 10.0) -> dict[str, str]:
+    """가장 최근 정시 관측 행을 가져온다.
+
+    정시 자료는 정시 몇 분 뒤에 올라오므로 이번 정시를 먼저 요청하고,
+    아직 없거나 기온이 결측이면 한 시간 전 자료를 쓴다.
+    (예전에는 항상 직전 정시를 요청해 16:37에도 15:00 자료를 보여 줬다)
+    """
+    this_hour = now.astimezone(KST).replace(minute=0, second=0, microsecond=0)
+    for observed_at in (this_hour, this_hour - dt.timedelta(hours=1)):
+        params = {
+            "tm": observed_at.strftime("%Y%m%d%H%M"),
+            "stn": cfg.station_id,
+            "help": 0,
+            "authKey": cfg.api_key,
+        }
+        resp = requests.get(KMA_URL, params=params, timeout=timeout)
+        resp.raise_for_status()
+        try:
+            row = _find_station_row(resp.text, cfg.station_id)
+        except ValueError:  # 아직 올라오지 않은 시각
+            continue
+        if _number(row, "TA") is not None:
+            log.info("기상청 관측 시각: %s", row["TM"])
+            return row
+    raise ValueError(f"기상청에서 관측소 {cfg.station_id}의 최근 2시간 자료를 찾지 못했습니다")
 
 
 def local_time_of_day(loc: LocationConfig, now: dt.datetime | None = None) -> str:
