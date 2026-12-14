@@ -187,12 +187,20 @@ def draw_overlay(img: Image.Image, weather: WeatherInfo, font_path: str,
     return img
 
 
-def process(img: Image.Image, weather: WeatherInfo, cfg: ImagingConfig,
-            width: int, height: int) -> Image.Image:
-    """전체 영상처리 파이프라인. 결과는 PIL '1' 모드(1비트) 이미지."""
+def prepare_base(img: Image.Image, cfg: ImagingConfig, width: int, height: int) -> Image.Image:
+    """글자 없이 그림만 1비트로 만든다 (리사이즈 -> 대비 -> 디더링).
+
+    시계 모드에서는 이 결과를 보관해 두고, 매분 draw_overlay로 시각·기온만 새로 얹는다.
+    """
     fitted = fit_to_display(img, width, height)
     gray = to_gray(fitted, cfg.contrast)
-    bw = dither(gray, cfg.dither)
+    return dither(gray, cfg.dither)
+
+
+def process(img: Image.Image, weather: WeatherInfo, cfg: ImagingConfig,
+            width: int, height: int, now: dt.datetime | None = None) -> Image.Image:
+    """전체 영상처리 파이프라인. 결과는 PIL '1' 모드(1비트) 이미지."""
+    bw = prepare_base(img, cfg, width, height)
     if cfg.overlay:
-        return draw_overlay(bw, weather, cfg.font_path)
+        return draw_overlay(bw, weather, cfg.font_path, now)
     return bw
