@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 라즈베리파이 4B 초기 설정 스크립트 (Raspberry Pi OS Bookworm 기준)
+# 라즈베리파이 4B 초기 설정 스크립트 (Raspberry Pi OS Bookworm / Trixie)
 #   bash scripts/install_rpi.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,9 +7,9 @@ cd "$(dirname "$0")/.."
 echo "[1/5] SPI 활성화"
 sudo raspi-config nonint do_spi 0
 
-echo "[2/5] 시스템 패키지 설치 (한글 폰트 포함)"
+echo "[2/5] 시스템 패키지 설치 (한글 폰트, lgpio 빌드 도구 포함)"
 sudo apt-get update
-sudo apt-get install -y python3-venv python3-dev fonts-nanum
+sudo apt-get install -y python3-venv python3-dev fonts-nanum swig liblgpio-dev
 
 echo "[3/5] 가상환경 생성 및 의존성 설치"
 python3 -m venv .venv
