@@ -40,11 +40,14 @@ display:
   pin_rst: 17                # BCM 번호
   pin_dc: 25
   pin_busy: 24
+  full_refresh_every: 60     # 부분 갱신(매분 시계) 이만큼마다 전체 갱신 1번으로 잔상 제거. 0이면 매번 전체 갱신
 
 schedule:
   interval_minutes: 60       # 30이면 :00, :30에 실행 (시계 정각 기준)
   retry_minutes: 10          # 실패하면 이 시간 뒤 다시 시도
-  quiet_hours: [1, 6]        # 01:00~05:59에는 갱신하지 않음 (API 비용 절약). 끄려면 null
+  quiet_hours: [1, 6]        # 01:00~05:59에는 그림을 새로 그리지 않음 (API 비용 절약, 시계는 계속). 끄려면 null
   history_limit: 500         # output/history 에 남길 실행 기록 수
+  clock: true                # 그림 사이에도 1분마다 시각·기온을 부분 갱신 (깜빡임 없음). false면 그림 주기에만 갱신
+  weather_minutes: 10        # 시계 모드에서 기온·날씨 문구를 다시 조회하는 주기(분). ASOS는 1시간 단위 자료
 
 output_dir: output

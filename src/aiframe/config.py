@@ -67,6 +67,9 @@ class DisplayConfig:
     pin_rst: int = 17   # BCM 번호 (물리 11번)
     pin_dc: int = 25    # BCM 번호 (물리 22번)
     pin_busy: int = 24  # BCM 번호 (물리 18번)
+    # 시계처럼 일부만 바뀔 때 쓰는 부분 갱신을 이만큼 반복하면 한 번은 전체 갱신해 잔상을 지운다.
+    # 0이면 부분 갱신을 쓰지 않고 매번 전체 갱신(깜빡임)한다.
+    full_refresh_every: int = 60
 
     @property
     def canvas_size(self) -> tuple[int, int]:
@@ -82,6 +85,8 @@ class ScheduleConfig:
     retry_minutes: int = 10          # 실패 시 다음 시도까지 대기
     quiet_hours: list[int] | None = None  # [시작시, 끝시) 예: [1, 6] -> 01:00~05:59 갱신 안 함
     history_limit: int = 500         # history.jsonl / history/*.png 보관 개수
+    clock: bool = True               # 그림은 interval마다, 시각·기온은 1분마다 부분 갱신
+    weather_minutes: int = 10        # 시계 모드에서 기온·날씨 문구를 다시 조회하는 주기(분)
 
 
 @dataclass
