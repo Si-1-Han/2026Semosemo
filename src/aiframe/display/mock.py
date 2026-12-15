@@ -27,3 +27,7 @@ class MockDisplay(Display):
         (self.out / "latest.png").write_bytes(path.read_bytes())
         self.last_path = path
         print(f"[mock display] 저장: {path}")
+
+    def show_partial(self, image: Image.Image) -> None:
+        # 매분 갱신마다 파일을 새로 만들면 하루 1,440장이 쌓이므로 latest.png만 덮어쓴다.
+        image.convert("1").save(self.out / "latest.png")

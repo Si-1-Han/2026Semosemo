@@ -12,6 +12,8 @@ User=pi
 WorkingDirectory=/home/pi/2026Semosemo
 # --now: 부팅 직후 바로 한 장 그린 뒤 정각 주기로 반복 (야간 휴식 시간엔 대기)
 ExecStart=/home/pi/2026Semosemo/.venv/bin/python -m aiframe --now
+# Pi 시스템 시간대와 관계없이 화면 시각·야간 휴식 시간을 한국 시간으로
+Environment=TZ=Asia/Seoul
 Restart=on-failure
 RestartSec=60
 # stop 시 SIGTERM -> E-Paper deep sleep 후 종료

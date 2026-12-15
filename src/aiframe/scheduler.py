@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import threading
 import time
 from collections.abc import Callable
 
@@ -65,3 +66,22 @@ def sleep_until(target: dt.datetime, now_fn: Callable[[], dt.datetime] = dt.date
         if remaining <= 0:
             return
         time.sleep(min(remaining, max_chunk_s))
+
+
+def wait_until(target: dt.datetime | None, event: threading.Event,
+               now_fn: Callable[[], dt.datetime] = dt.datetime.now,
+               max_chunk_s: float = 60.0) -> bool:
+    """target 시각까지 기다리되, 그 전에 event(버튼 눌림)가 오면 바로 깬다.
+
+    target이 None이면 event가 올 때까지 기다린다 (액자가 꺼져 있을 때).
+    event 때문에 깼으면 True.
+    """
+    while True:
+        if target is None:
+            timeout = max_chunk_s
+        else:
+            timeout = (target - now_fn()).total_seconds()
+            if timeout <= 0:
+                return False
+        if event.wait(min(timeout, max_chunk_s)):
+            return True

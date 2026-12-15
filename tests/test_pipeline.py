@@ -97,3 +97,51 @@ def test_run_once_mock_pipeline_writes_history(tmp_path):
     saved = json.loads((tmp_path / "history.jsonl").read_text(encoding="utf-8").strip())
     assert saved["scene"] == record["scene"]
     assert Image.open(tmp_path / saved["frame"]).size == (400, 300)
+
+
+# --- 최신 정시 관측 우선 조회 ---------------------------------------------------
+
+def _kma_text(tm, ta="5.9"):
+    from aiframe.weather import KMA_FIELDS
+    values = ["-9"] * len(KMA_FIELDS)
+    values[0], values[1] = tm, "119"
+    values[KMA_FIELDS.index("TA")] = ta
+    return "#START7777\n" + " ".join(values) + "\n#7777END\n"
+
+
+class _Resp:
+    def __init__(self, text):
+        self.text = text
+
+    def raise_for_status(self):
+        pass
+
+
+def _fake_kma(monkeypatch, available):
+    """available: {tm: 응답 본문}. 없는 시각은 주석만 있는 빈 응답."""
+    from aiframe import weather
+    calls = []
+
+    def fake_get(url, params, timeout):
+        calls.append(params["tm"])
+        return _Resp(available.get(params["tm"], "#START7777\n#7777END\n"))
+
+    monkeypatch.setattr(weather.requests, "get", fake_get)
+    return calls
+
+
+def test_latest_row_prefers_current_hour(monkeypatch):
+    from aiframe.config import WeatherConfig
+    from aiframe.weather import _latest_row
+    calls = _fake_kma(monkeypatch, {"202612111600": _kma_text("202612111600"),
+                                    "202612111500": _kma_text("202612111500", "6.1")})
+    row = _latest_row(WeatherConfig(api_key="x"), dt.datetime(2026, 12, 11, 16, 37, tzinfo=KST))
+    assert row["TM"] == "202612111600" and calls == ["202612111600"]
+
+
+def test_latest_row_falls_back_to_previous_hour(monkeypatch):
+    from aiframe.config import WeatherConfig
+    from aiframe.weather import _latest_row
+    calls = _fake_kma(monkeypatch, {"202612111500": _kma_text("202612111500", "6.1")})
+    row = _latest_row(WeatherConfig(api_key="x"), dt.datetime(2026, 12, 11, 16, 0, tzinfo=KST))
+    assert row["TM"] == "202612111500" and calls == ["202612111600", "202612111500"]

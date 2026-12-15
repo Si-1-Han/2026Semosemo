@@ -15,10 +15,10 @@ weather:
   # 인증키는 프로젝트 루트의 .env에 KMA_API_KEY로 설정합니다.
 
 image_gen:
-  provider: openai           # openai | mock
-  model: gpt-image-1
-  size: 1536x1024            # 가로형. 400x300으로 중앙 크롭됨
-  quality: low               # low | medium | high (비용 차이 큼)
+  provider: mock             # mock | openai
+  model: gpt-image-2.5-flare # gpt-image-1은 2026-10-23 종료됨. 정밀도가 더 필요하면 gpt-image-2.5-sunburst(느림)
+  size: 1024x768             # 4:3이라 400x300으로 줄일 때 잘리는 부분이 없음 (16의 배수, 655,360픽셀 이상)
+  quality: low               # low | medium | high | xhigh | max | auto (비용 차이 큼, 1비트 화면엔 low로 충분)
   timeout_s: 120             # 이미지 1장 생성 대기 한도(초)
   max_retries: 2             # 네트워크·서버 오류 시 재시도 횟수
 
@@ -26,13 +26,13 @@ imaging:
   dither: floyd-steinberg    # floyd-steinberg | atkinson | threshold
   contrast: 1.3
   overlay: true
-  font_path: /usr/share/fonts/truetype/nanum/NanumGothicBold.ttf
+  font_path: ""  # 비워 두면 내장 Pretendard 사용
 
 display:
-  driver: epd42              # epd42 (실제 E-Paper) | mock (PNG 저장)
+  driver: mock               # mock (PNG 저장) | epd42 (실제 E-Paper)
   width: 400
   height: 300
-  rotate: 0
+  rotate: 0                  # 0 | 90 | 180 | 270 (반시계). 90/270이면 세로형 300x400으로 그림
   spi_bus: 0
   spi_device: 0
   spi_speed_hz: 4000000
@@ -40,11 +40,21 @@ display:
   pin_rst: 17                # BCM 번호
   pin_dc: 25
   pin_busy: 24
+  full_refresh_every: 60     # 부분 갱신(매분 시계) 이만큼마다 전체 갱신 1번으로 잔상 제거. 0이면 매번 전체 갱신
 
 schedule:
   interval_minutes: 60       # 30이면 :00, :30에 실행 (시계 정각 기준)
   retry_minutes: 10          # 실패하면 이 시간 뒤 다시 시도
-  quiet_hours: [1, 6]        # 01:00~05:59에는 갱신하지 않음 (API 비용 절약). 끄려면 null
+  quiet_hours: [1, 6]        # 01:00~05:59에는 그림을 새로 그리지 않음 (API 비용 절약, 시계는 계속). 끄려면 null
   history_limit: 500         # output/history 에 남길 실행 기록 수
+  clock: true                # 그림 사이에도 1분마다 시각·기온을 부분 갱신 (깜빡임 없음). false면 그림 주기에만 갱신
+  weather_minutes: 10        # 시계 모드에서 기온·날씨 문구를 다시 조회하는 주기(분). ASOS는 1시간 단위 자료
+
+power:
+  button: false              # 전원 버튼을 연결했으면 true (배선: docs/WIRING.md)
+  pin: 27                    # 버튼 S선 BCM 번호 (물리 13번)
+  active_high: null          # null이면 시작할 때 자동 판별 | true: 누르면 HIGH | false: 누르면 LOW
+  pull: none                 # 저항이 달린 모듈이면 none | 맨 버튼이면 up(GND 쪽) / down(3.3V 쪽)
+  exit_screen: true          # 프로그램·라즈베리파이 종료 시 '꺼짐' 화면을 남김 (멈춘 시계 대신)
 
 output_dir: output

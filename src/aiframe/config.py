@@ -38,8 +38,8 @@ class WeatherConfig:
 @dataclass
 class ImageGenConfig:
     provider: str = "openai"  # openai | mock
-    model: str = "gpt-image-1"
-    size: str = "1536x1024"
+    model: str = "gpt-image-2.5-flare"
+    size: str = "1024x768"  # 4:3 = 디스플레이(400x300)와 같은 비율
     quality: str = "low"
     timeout_s: float = 120.0  # 이미지 1장 생성 대기 한도(초)
     max_retries: int = 2      # 네트워크 오류·서버 오류 시 재시도 횟수
@@ -51,7 +51,7 @@ class ImagingConfig:
     dither: str = "floyd-steinberg"  # floyd-steinberg | atkinson | threshold
     contrast: float = 1.3
     overlay: bool = True
-    font_path: str = "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf"
+    font_path: str = ""  # 비워 두면 내장 Pretendard 사용
 
 
 @dataclass
@@ -67,6 +67,16 @@ class DisplayConfig:
     pin_rst: int = 17   # BCM 번호 (물리 11번)
     pin_dc: int = 25    # BCM 번호 (물리 22번)
     pin_busy: int = 24  # BCM 번호 (물리 18번)
+    # 시계처럼 일부만 바뀔 때 쓰는 부분 갱신을 이만큼 반복하면 한 번은 전체 갱신해 잔상을 지운다.
+    # 0이면 부분 갱신을 쓰지 않고 매번 전체 갱신(깜빡임)한다.
+    full_refresh_every: int = 60
+
+    @property
+    def canvas_size(self) -> tuple[int, int]:
+        """그림을 그릴 크기. 90/270도로 돌려 세로로 걸면 가로·세로가 바뀐다."""
+        if self.rotate % 180 == 90:
+            return self.height, self.width
+        return self.width, self.height
 
 
 @dataclass
@@ -75,6 +85,17 @@ class ScheduleConfig:
     retry_minutes: int = 10          # 실패 시 다음 시도까지 대기
     quiet_hours: list[int] | None = None  # [시작시, 끝시) 예: [1, 6] -> 01:00~05:59 갱신 안 함
     history_limit: int = 500         # history.jsonl / history/*.png 보관 개수
+    clock: bool = True               # 그림은 interval마다, 시각·기온은 1분마다 부분 갱신
+    weather_minutes: int = 10        # 시계 모드에서 기온·날씨 문구를 다시 조회하는 주기(분)
+
+
+@dataclass
+class PowerConfig:
+    button: bool = False          # 전원 버튼(켜기/끄기) 사용. 버튼을 연결한 Pi에서만 true로
+    pin: int = 27                 # 버튼 S(신호)선 BCM 번호 (물리 13번)
+    active_high: bool | None = None  # 눌렀을 때 HIGH면 true, LOW면 false, null이면 시작할 때 자동 판별
+    pull: str = "none"            # 모듈에 저항이 있으면 none, 맨 버튼이면 up(GND에 연결) | down(3.3V에 연결)
+    exit_screen: bool = True      # 프로그램·라즈베리파이 종료 시 '꺼짐' 화면을 남김 (멈춘 시계 대신)
 
 
 @dataclass
@@ -85,6 +106,7 @@ class Config:
     imaging: ImagingConfig = field(default_factory=ImagingConfig)
     display: DisplayConfig = field(default_factory=DisplayConfig)
     schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
+    power: PowerConfig = field(default_factory=PowerConfig)
     output_dir: str = "output"
 
     @property
@@ -114,6 +136,7 @@ def load_config(path: str | Path | None = None) -> Config:
     _merge(cfg.imaging, raw.get("imaging"))
     _merge(cfg.display, raw.get("display"))
     _merge(cfg.schedule, raw.get("schedule"))
+    _merge(cfg.power, raw.get("power"))
     if "interval_minutes" in raw:  # 예전 형식(최상위 interval_minutes)도 지원
         cfg.schedule.interval_minutes = raw["interval_minutes"]
     cfg.output_dir = raw.get("output_dir", cfg.output_dir)
