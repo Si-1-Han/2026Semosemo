@@ -17,6 +17,7 @@ import datetime as dt
 import json
 import logging
 import threading
+import time
 from pathlib import Path
 
 from .config import Config, PowerConfig
@@ -56,18 +57,43 @@ def _gpio_args(cfg: PowerConfig) -> tuple[bool | None, bool | None]:
     return None, cfg.active_high  # 모듈에 저항이 있음: 내부 저항 끄고 극성만 지정
 
 
-def detect_active_high(pin: int) -> bool:
-    """버튼을 누르지 않은 상태의 전압으로 극성을 판별한다.
+def classify_button(level_pulled_down: int, level_pulled_up: int) -> tuple[bool | None, bool | None]:
+    """버튼을 누르지 않은 상태에서 내부 풀다운/풀업을 각각 걸고 읽은 전압으로 모듈 종류를 정한다.
 
-    평소 LOW(0)면 누를 때 HIGH가 되는 모듈(active high), 평소 HIGH면 그 반대.
+    | 풀다운 | 풀업 | 뜻                                      | (pull_up, active_state)  |
+    |--------|------|-----------------------------------------|--------------------------|
+    | 0      | 1    | 핀이 떠 있음: 저항 없이 S-G 사이 스위치   | (True, None)  내부 풀업    |
+    | 0      | 0    | 모듈이 LOW로 잡아 둠: 누르면 HIGH         | (None, True)              |
+    | 1      | 1    | 모듈이 HIGH로 잡아 둠: 누르면 LOW         | (None, False)             |
     """
+    if level_pulled_down == 0 and level_pulled_up == 1:
+        return True, None
+    if level_pulled_up == 0:
+        return None, True
+    return None, False
+
+
+def detect_button(pin: int) -> tuple[bool | None, bool | None]:
+    """버튼을 누르지 않은 상태에서 모듈 종류를 판별해 gpiozero Button 인자를 돌려준다."""
     from gpiozero import InputDevice
-    probe = InputDevice(pin, pull_up=None, active_state=True)
-    try:
-        idle = probe.value
-    finally:
-        probe.close()
-    return idle == 0
+
+    def read(pull_up: bool) -> int:
+        probe = InputDevice(pin, pull_up=pull_up)
+        try:
+            time.sleep(0.02)          # 내부 저항이 걸린 뒤 전압이 안정될 때까지
+            return int(probe.pin.state)  # active_state와 무관한 실제 전압(0/1)
+        finally:
+            probe.close()
+
+    return classify_button(read(False), read(True))
+
+
+def describe(pull_up: bool | None, active_state: bool | None) -> str:
+    if pull_up:
+        return "저항 없는 버튼(S-G) → 내부 풀업, 누르면 LOW"
+    if pull_up is False:
+        return "내부 풀다운, 누르면 HIGH"
+    return "저항 있는 모듈, 누르면 " + ("HIGH" if active_state else "LOW")
 
 
 class PowerButton:
@@ -76,8 +102,8 @@ class PowerButton:
 
         pull_up, active_state = _gpio_args(cfg)
         if pull_up is None and active_state is None:
-            active_state = detect_active_high(cfg.pin)
-            log.info("버튼 극성 자동 판별: 누르면 %s", "HIGH" if active_state else "LOW")
+            pull_up, active_state = detect_button(cfg.pin)
+            log.info("버튼 자동 판별: %s", describe(pull_up, active_state))
         self.button = Button(cfg.pin, pull_up=pull_up, active_state=active_state, bounce_time=0.05)
         self.button.when_pressed = pressed.set
         log.info("전원 버튼 사용: GPIO%d", cfg.pin)

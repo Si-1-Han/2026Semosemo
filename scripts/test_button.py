@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from aiframe.config import load_config  # noqa: E402
-from aiframe.power import _gpio_args, detect_active_high  # noqa: E402
+from aiframe.power import _gpio_args, describe, detect_button  # noqa: E402
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -28,8 +28,10 @@ if __name__ == "__main__":
 
     pull_up, active_state = _gpio_args(cfg)
     if pull_up is None and active_state is None:
-        active_state = detect_active_high(cfg.pin)
-        print(f"평소 전압으로 판별: 누르면 {'HIGH' if active_state else 'LOW'}가 되는 버튼")
+        pull_up, active_state = detect_button(cfg.pin)
+        print(f"자동 판별: {describe(pull_up, active_state)}")
+    else:
+        print(f"설정값 사용: {describe(pull_up, active_state)}")
     btn = Button(cfg.pin, pull_up=pull_up, active_state=active_state, bounce_time=0.05)
     count = 0
 

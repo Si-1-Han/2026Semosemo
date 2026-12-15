@@ -53,8 +53,8 @@ schedule:
 power:
   button: false              # 전원 버튼을 연결했으면 true (배선: docs/WIRING.md)
   pin: 27                    # 버튼 S선 BCM 번호 (물리 13번)
-  active_high: null          # null이면 시작할 때 자동 판별 | true: 누르면 HIGH | false: 누르면 LOW
-  pull: none                 # 저항이 달린 모듈이면 none | 맨 버튼이면 up(GND 쪽) / down(3.3V 쪽)
+  active_high: null          # 시작할 때 자동 판별 (아래 pull이 none일 때) | true: 누르면 HIGH | false: 누르면 LOW
+  pull: none                 # none이면 자동 판별 | 저항 없이 S-G 스위치인 버튼은 up | S-V 스위치면 down
   exit_screen: true          # 프로그램·라즈베리파이 종료 시 '꺼짐' 화면을 남김 (멈춘 시계 대신)
 
 output_dir: output

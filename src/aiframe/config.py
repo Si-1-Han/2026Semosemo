@@ -94,7 +94,7 @@ class PowerConfig:
     button: bool = False          # 전원 버튼(켜기/끄기) 사용. 버튼을 연결한 Pi에서만 true로
     pin: int = 27                 # 버튼 S(신호)선 BCM 번호 (물리 13번)
     active_high: bool | None = None  # 눌렀을 때 HIGH면 true, LOW면 false, null이면 시작할 때 자동 판별
-    pull: str = "none"            # 모듈에 저항이 있으면 none, 맨 버튼이면 up(GND에 연결) | down(3.3V에 연결)
+    pull: str = "none"            # none이면 자동 판별, 저항 없이 S-G 스위치면 up, S-V 스위치면 down
     exit_screen: bool = True      # 프로그램·라즈베리파이 종료 시 '꺼짐' 화면을 남김 (멈춘 시계 대신)
 
 

@@ -78,6 +78,13 @@ def test_power_state_roundtrip_and_ignored_without_button(tmp_path):
     assert load_power_state(cfg) is True  # 버튼을 안 쓰면 꺼진 채로 갇히지 않음
 
 
+def test_classify_button_module_types():
+    from aiframe.power import classify_button
+    assert classify_button(0, 1) == (True, None)   # 떠 있는 핀: 저항 없는 S-G 버튼 -> 내부 풀업
+    assert classify_button(0, 0) == (None, True)   # 모듈이 LOW로 잡음 -> 누르면 HIGH
+    assert classify_button(1, 1) == (None, False)  # 모듈이 HIGH로 잡음 -> 누르면 LOW
+
+
 def test_gpio_args():
     assert _gpio_args(PowerConfig(pull="up")) == (True, None)
     assert _gpio_args(PowerConfig(pull="down")) == (False, None)
