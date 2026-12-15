@@ -4,8 +4,8 @@
 E-Paper는 전원이 없어도 마지막 화면이 남으므로, 꺼진 뒤에 멈춘 시계 대신
 '꺼짐' 화면이 남아 있어야 지금 액자가 동작하지 않는다는 걸 바로 알 수 있다.
 
-  - 켜짐: 흰 바탕에 검은 글자
-  - 꺼짐: 검은 바탕에 흰 글자 (멀리서도 상태가 구분되도록 반전)
+  - 켜짐: 흰 바탕에 검은 글자. 프로젝트 제목을 크게, 그 아래 "전원이 켜졌습니다"
+  - 꺼짐: 검은 바탕에 흰 글자 (멀리서도 상태가 구분되도록 반전). 상태 문구를 크게
 
 담당: 한시원
 """
@@ -18,11 +18,14 @@ from PIL import Image, ImageDraw
 from .imaging import _load_font
 
 WEEKDAYS = "월화수목금토일"
+TITLE = "날씨 기반 AI 전자액자"
+TEAM = "팀 세모세모"
 
+# (큰 제목, 상태 문구, 안내 문구)
 MESSAGES = {
-    "on": ("액자를 켰습니다", "새 그림을 준비하고 있어요"),
-    "button": ("액자를 껐습니다", "버튼을 누르면 다시 켜져요"),
-    "system": ("액자가 꺼졌습니다", "라즈베리파이가 종료되었어요"),
+    "on": (TITLE, "전원이 켜졌습니다", "새 그림을 준비하고 있어요"),
+    "button": ("액자를 껐습니다", None, "버튼을 누르면 다시 켜져요"),
+    "system": ("액자가 꺼졌습니다", None, "라즈베리파이가 종료되었어요"),
 }
 
 
@@ -50,24 +53,30 @@ def power_screen(on: bool, now: dt.datetime | None = None, size: tuple[int, int]
     img = Image.new("1", size, bg)
     draw = ImageDraw.Draw(img)
 
-    title, subtitle = MESSAGES["on" if on else reason]
+    title, status, hint = MESSAGES["on" if on else reason]
     cx = width // 2
-    r = round(34 * scale)
-    icon_cy = round(height * 0.30)
+    r = round(30 * scale if status else 34 * scale)
+    icon_cy = round(height * (0.24 if status else 0.30))
     _power_icon(draw, cx, icon_cy, r, max(2, round(7 * scale)), fg)
 
     title_font = _load_font(font_path, round(30 * scale), weight=700)
+    status_font = _load_font(font_path, round(19 * scale), weight=600)
     sub_font = _load_font(font_path, round(16 * scale))
     small_font = _load_font(font_path, round(14 * scale))
-    draw.text((cx, icon_cy + r + round(24 * scale)), title, font=title_font, fill=fg, anchor="mt")
-    draw.text((cx, icon_cy + r + round(66 * scale)), subtitle, font=sub_font, fill=fg, anchor="mt")
+    y = icon_cy + r + round(22 * scale)
+    draw.text((cx, y), title, font=title_font, fill=fg, anchor="mt")
+    y += round(42 * scale)
+    if status:
+        draw.text((cx, y), status, font=status_font, fill=fg, anchor="mt")
+        y += round(28 * scale)
+    draw.text((cx, y), hint, font=sub_font, fill=fg, anchor="mt")
 
-    # 아래 줄: 왼쪽 이름, 오른쪽 켜진/꺼진 시각
+    # 아래 줄: 왼쪽 이름, 오른쪽 켜진/꺼진 시각 (켜짐 화면은 제목이 위에 있으니 팀 이름)
     margin = round(16 * scale)
     line_y = height - round(38 * scale)
     draw.line([(margin, line_y), (width - margin, line_y)], fill=fg, width=1)
     text_y = height - round(14 * scale)
-    draw.text((margin, text_y), "세모세모 AI 전자액자", font=small_font, fill=fg, anchor="ls")
+    draw.text((margin, text_y), TEAM if on else TITLE, font=small_font, fill=fg, anchor="ls")
     label = ("켜진 시각 " if on else "꺼진 시각 ") + _stamp(now)
     draw.text((width - margin, text_y), label, font=small_font, fill=fg, anchor="rs")
     return img
