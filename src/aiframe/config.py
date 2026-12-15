@@ -90,6 +90,15 @@ class ScheduleConfig:
 
 
 @dataclass
+class PowerConfig:
+    button: bool = False          # 전원 버튼(켜기/끄기) 사용. 버튼을 연결한 Pi에서만 true로
+    pin: int = 27                 # 버튼 S(신호)선 BCM 번호 (물리 13번)
+    active_high: bool | None = None  # 눌렀을 때 HIGH면 true, LOW면 false, null이면 시작할 때 자동 판별
+    pull: str = "none"            # 모듈에 저항이 있으면 none, 맨 버튼이면 up(GND에 연결) | down(3.3V에 연결)
+    exit_screen: bool = True      # 프로그램·라즈베리파이 종료 시 '꺼짐' 화면을 남김 (멈춘 시계 대신)
+
+
+@dataclass
 class Config:
     location: LocationConfig = field(default_factory=LocationConfig)
     weather: WeatherConfig = field(default_factory=WeatherConfig)
@@ -97,6 +106,7 @@ class Config:
     imaging: ImagingConfig = field(default_factory=ImagingConfig)
     display: DisplayConfig = field(default_factory=DisplayConfig)
     schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
+    power: PowerConfig = field(default_factory=PowerConfig)
     output_dir: str = "output"
 
     @property
@@ -126,6 +136,7 @@ def load_config(path: str | Path | None = None) -> Config:
     _merge(cfg.imaging, raw.get("imaging"))
     _merge(cfg.display, raw.get("display"))
     _merge(cfg.schedule, raw.get("schedule"))
+    _merge(cfg.power, raw.get("power"))
     if "interval_minutes" in raw:  # 예전 형식(최상위 interval_minutes)도 지원
         cfg.schedule.interval_minutes = raw["interval_minutes"]
     cfg.output_dir = raw.get("output_dir", cfg.output_dir)

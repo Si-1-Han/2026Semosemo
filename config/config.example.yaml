@@ -50,4 +50,11 @@ schedule:
   clock: true                # 그림 사이에도 1분마다 시각·기온을 부분 갱신 (깜빡임 없음). false면 그림 주기에만 갱신
   weather_minutes: 10        # 시계 모드에서 기온·날씨 문구를 다시 조회하는 주기(분). ASOS는 1시간 단위 자료
 
+power:
+  button: false              # 전원 버튼을 연결했으면 true (배선: docs/WIRING.md)
+  pin: 27                    # 버튼 S선 BCM 번호 (물리 13번)
+  active_high: null          # null이면 시작할 때 자동 판별 | true: 누르면 HIGH | false: 누르면 LOW
+  pull: none                 # 저항이 달린 모듈이면 none | 맨 버튼이면 up(GND 쪽) / down(3.3V 쪽)
+  exit_screen: true          # 프로그램·라즈베리파이 종료 시 '꺼짐' 화면을 남김 (멈춘 시계 대신)
+
 output_dir: output

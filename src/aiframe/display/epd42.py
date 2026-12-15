@@ -7,7 +7,7 @@ https://github.com/WeActStudio/WeActStudio.EpaperModule
     RES  -> GPIO17 / 11      BUSY -> GPIO24 / 18
     D/C  -> GPIO25 / 22      CS   -> CE0    / 24
     SCK  -> SCLK   / 23      SDA  -> MOSI   / 19
-    VCC  -> 3.3V   / 1       GND  -> GND    / 6
+    VCC  -> 3.3V   / 1       GND  -> GND    / 20 (팬이 6번 사용)
 
 컴퓨터구조 관점 포인트
   - 프레임버퍼: 400x300 픽셀 x 1bit = 15,000 바이트 (가로 50바이트 x 세로 300줄)
